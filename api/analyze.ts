@@ -4,9 +4,9 @@ import { getKnowledgeBaseText, getSystemInstruction } from './knowledge-base';
 const SERVICE_WHITELIST: Record<string, { provider: 'gemini' | 'nvidia'; model: string; fallbackModel?: string; name: string }> = {
   gemini: {
     provider: 'gemini',
-    model: 'gemini-3.6-flash',
-    fallbackModel: 'gemini-3.5-flash',
-    name: 'Google Gemini 3.6 Flash',
+    model: 'gemini-3.5-flash-lite',
+    fallbackModel: 'gemini-3.6-flash',
+    name: 'Google Gemini 3.5 Flash Lite',
   },
   'gpt-oss': {
     provider: 'nvidia',
@@ -178,25 +178,55 @@ export async function processAnalyzeRequest(
         },
       };
 
-      const callGemini = async (modelName: string) => {
+      const callGemini = async (modelName: string, signal: AbortSignal) => {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
         return await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
+          signal,
           body: JSON.stringify(requestBody),
         });
       };
 
-      let response = await callGemini(serviceConfig.model);
+      let response: Response | null = null;
+      let primaryFailureReason = '';
 
-      // If primary model fails (e.g. 503 High demand, 429 rate limit, 500 error, 404 not found) and fallbackModel exists, automatically fall back
-      if (!response.ok && serviceConfig.fallbackModel) {
-        const primaryError = await response.text().catch(() => '');
-        console.warn(
-          `[Google Gemini API] Primary model ${serviceConfig.model} returned HTTP ${response.status} (${primaryError.slice(0, 150)}). Automatically falling back to ${serviceConfig.fallbackModel}...`
-        );
-        response = await callGemini(serviceConfig.fallbackModel);
+      if (serviceConfig.fallbackModel) {
+        // Primary model gets at most 12 seconds; fallback uses remaining time within overall 38s budget
+        const primaryController = new AbortController();
+        const onOverallAbort = () => primaryController.abort();
+        controller.signal.addEventListener('abort', onOverallAbort, { once: true });
+        const primaryTimeoutId = setTimeout(() => primaryController.abort(), 12000);
+
+        try {
+          const primaryRes = await callGemini(serviceConfig.model, primaryController.signal);
+          if (primaryRes.ok) {
+            response = primaryRes;
+          } else {
+            const primaryError = await primaryRes.text().catch(() => '');
+            primaryFailureReason = `HTTP ${primaryRes.status} (${primaryError.slice(0, 150)})`;
+          }
+        } catch (primaryErr: any) {
+          if (controller.signal.aborted) {
+            throw primaryErr;
+          }
+          primaryFailureReason =
+            primaryErr?.name === 'AbortError'
+              ? 'Timeout after 12s'
+              : (primaryErr?.message || 'Unknown error');
+        } finally {
+          clearTimeout(primaryTimeoutId);
+          controller.signal.removeEventListener('abort', onOverallAbort);
+        }
+
+        if (!response) {
+          console.warn(
+            `[Google Gemini API] Primary model ${serviceConfig.model} failed (${primaryFailureReason}). Automatically falling back to ${serviceConfig.fallbackModel}...`
+          );
+          response = await callGemini(serviceConfig.fallbackModel, controller.signal);
+        }
+      } else {
+        response = await callGemini(serviceConfig.model, controller.signal);
       }
 
       clearTimeout(timeoutId);
