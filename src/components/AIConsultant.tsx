@@ -526,7 +526,7 @@ export default function AIConsultant({ currentCityName = '台北市', currentDis
                 className="bg-slate-800 hover:bg-slate-750 text-slate-200 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded border border-slate-700 focus:outline-none focus:ring-1 focus:ring-amber-400 cursor-pointer"
               >
                 <option value="gemini">Gemini 3.6 Flash</option>
-                <option value="gpt-oss">GPT-OSS 20B</option>
+                <option value="gpt-oss">NVIDIA Nemotron 3.5 Bolt</option>
               </select>
             </div>
           </div>
@@ -640,7 +640,7 @@ export default function AIConsultant({ currentCityName = '台北市', currentDis
             </button>
           </form>
           <div className="flex items-center justify-between mt-1.5 text-[9px] sm:text-[10px] text-slate-400 px-0.5">
-            <span>Powered by {selectedService === 'gemini' ? 'Google Gemini 3.6 Flash' : 'OpenAI GPT-OSS 20B'}</span>
+            <span>Powered by {selectedService === 'gemini' ? 'Google Gemini 3.6 Flash' : 'NVIDIA Nemotron 3.5 Bolt'}</span>
             <span className="flex items-center gap-0.5">
               Enter 發送 <CornerDownLeft className="w-2.5 h-2.5" />
             </span>

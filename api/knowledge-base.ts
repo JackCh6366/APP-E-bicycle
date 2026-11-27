@@ -2,7 +2,7 @@
  * YouBike 2.0 / 2.0E 核心知識庫
  *
  * 集中管理政策、費率、調度費、操作規範等知識。
- * 精簡後的文字直接由伺服器注入 API 請求中（供 Gemini 與 GPT-OSS 共同使用）。
+ * 精簡後的文字直接由伺服器注入 API 請求中（供 Gemini 與 NVIDIA Nemotron 3.5 Bolt 共同使用）。
  */
 
 export function getKnowledgeBaseText(): string {

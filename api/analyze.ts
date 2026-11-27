@@ -10,18 +10,18 @@ const SERVICE_WHITELIST: Record<string, { provider: 'gemini' | 'nvidia'; model: 
   },
   'gpt-oss': {
     provider: 'nvidia',
-    model: 'openai/gpt-oss-20b',
-    name: 'OpenAI GPT-OSS 20B',
+    model: 'nvidia/nemotron-3.5-bolt-e4b',
+    name: 'NVIDIA Nemotron 3.5 Bolt',
   },
   nvidia: {
     provider: 'nvidia',
-    model: 'openai/gpt-oss-20b',
-    name: 'OpenAI GPT-OSS 20B',
+    model: 'nvidia/nemotron-3.5-bolt-e4b',
+    name: 'NVIDIA Nemotron 3.5 Bolt',
   },
   meta: {
     provider: 'nvidia',
-    model: 'openai/gpt-oss-20b',
-    name: 'OpenAI GPT-OSS 20B',
+    model: 'nvidia/nemotron-3.5-bolt-e4b',
+    name: 'NVIDIA Nemotron 3.5 Bolt',
   },
 };
 
@@ -214,7 +214,7 @@ export async function processAnalyzeRequest(
         if (response.status === 503 || upstreamMsg.toLowerCase().includes('high demand')) {
           return {
             status: 503,
-            body: { error: 'Google Gemini 官方目前處於尖峰高負載狀態（503 暫時性擁擠），請稍候 3~5 秒後再試，或可切換至 OpenAI GPT-OSS 模型。' },
+            body: { error: 'Google Gemini 官方目前處於尖峰高負載狀態（503 暫時性擁擠），請稍候 3~5 秒後再試，或可切換至 NVIDIA Nemotron 3.5 Bolt 模型。' },
           };
         }
 
@@ -261,7 +261,7 @@ export async function processAnalyzeRequest(
       
       const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [];
 
-      // Unified system instruction and knowledge base for NVIDIA (GPT-OSS 20B)
+      // Unified system instruction and knowledge base for NVIDIA (Nemotron 3.5 Bolt)
       messages.push({
         role: 'system',
         content: `${activeSystemInstruction}\n\n${activeKnowledgeBase}`,
@@ -309,6 +309,13 @@ export async function processAnalyzeRequest(
           const parsed = JSON.parse(errorText);
           upstreamMsg = parsed?.error?.message || parsed?.detail || errorText;
         } catch (_) {}
+
+        if (response.status === 404 || response.status === 410) {
+          return {
+            status: 502,
+            body: { error: '此模型暫時無法使用，請改用另一個選項' },
+          };
+        }
 
         if (isQuotaError(errorText) || response.status === 429) {
           return {
