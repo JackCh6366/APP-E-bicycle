@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { MessageSquare, Sparkles, X, Send, Bot, User, CornerDownLeft, Loader2, RefreshCw } from 'lucide-react';
 import { YouBikeStation } from '../types';
+import { DataFreshness } from '../utils/dataTime';
 
 interface Message {
   id: string;
@@ -15,6 +16,7 @@ interface AIConsultantProps {
   selectedStation: YouBikeStation | null;
   stationsInDistrict: YouBikeStation[];
   allStations?: YouBikeStation[];
+  freshness?: DataFreshness | null;
 }
 
 interface StationMatchResult {
@@ -198,7 +200,7 @@ const QUICK_QUESTIONS = [
   { text: '🚴 雙北/跨縣市調度費規則', tag: 'dispatch' },
 ];
 
-export default function AIConsultant({ currentCityName = '台北市', currentDistrict, selectedStation, stationsInDistrict, allStations }: AIConsultantProps) {
+export default function AIConsultant({ currentCityName = '台北市', currentDistrict, selectedStation, stationsInDistrict, allStations, freshness }: AIConsultantProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -266,6 +268,12 @@ export default function AIConsultant({ currentCityName = '台北市', currentDis
       if (currentDistrict) {
         contextInfo += `- 使用者目前瀏覽行政區：${currentDistrict}\n`;
       }
+      if (freshness) {
+        contextInfo += `- 車況資料時間：${freshness.timeText}（${freshness.minutesAgo} 分鐘前）\n`;
+        if (freshness.isStale) {
+          contextInfo += `- 官方資料延遲：上述車輛數與空位數不是最新，回答時不可稱為「即時」或「目前」（系統會自動加上延遲提醒，不必重複說明）。\n`;
+        }
+      }
       if (selectedStation) {
         contextInfo += `- 使用者地圖選取之站點：${selectedStation.sna} (${selectedStation.ar || '無詳細地址'})\n`;
         contextInfo += `  * 車況：可借 ${selectedStation.available_rent_bikes} 輛，可還空位 ${selectedStation.available_return_bikes} 個，營運狀態：${selectedStation.act === '1' ? '正常營運' : '暫停服務'}\n`;
@@ -286,6 +294,14 @@ export default function AIConsultant({ currentCityName = '台北市', currentDis
           contextInfo += `  * ${s.sna} [${s.sarea}]: 可借 ${s.available_rent_bikes} 輛 / 可還 ${s.available_return_bikes} 空位 (${s.ar || '無詳細地址'})\n`;
         }
       }
+
+      // 延遲提醒由程式固定加上，不依賴 AI 是否記得說明
+      const usesStationData =
+        matchResult.type === 'specific_found' || (isAskingStation && matchResult.matchedStations.length > 0);
+      const staleNotice =
+        freshness?.isStale && usesStationData
+          ? `⚠️ **${currentCityName}官方資料延遲**：以下是 ${freshness.timeText} 的資料，已 ${freshness.minutesAgo} 分鐘沒有更新，實際數量可能不同。\n\n`
+          : '';
 
       // 結構化多輪歷史
       const historyPayload = messages.slice(1).slice(-6).map((msg) => ({
@@ -317,7 +333,7 @@ export default function AIConsultant({ currentCityName = '台北市', currentDis
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        text: data.reply,
+        text: staleNotice + data.reply,
         timestamp: new Date(),
       };
 

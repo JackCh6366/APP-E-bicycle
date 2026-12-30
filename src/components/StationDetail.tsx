@@ -5,6 +5,7 @@
 
 import { X, Navigation, Map, Compass, RefreshCw } from 'lucide-react';
 import { YouBikeStation } from '../types';
+import { formatStationTime } from '../utils/dataTime';
 
 interface StationDetailProps {
   station: YouBikeStation | null;
@@ -23,18 +24,6 @@ export default function StationDetail({
   const rentCount = station.available_rent_bikes;
   const returnCount = station.available_return_bikes;
   const totalSlots = station.total;
-
-  // Format update time from YYYYMMDDHHMMSS to YYYY/MM/DD HH:MM:SS
-  const formatUpdateTime = (mdayStr: string) => {
-    if (!mdayStr || mdayStr.length < 14) return mdayStr;
-    const year = mdayStr.substring(0, 4);
-    const month = mdayStr.substring(4, 6);
-    const day = mdayStr.substring(6, 8);
-    const hour = mdayStr.substring(8, 10);
-    const minute = mdayStr.substring(10, 12);
-    const second = mdayStr.substring(12, 14);
-    return `${year}/${month}/${day} ${hour}:${minute}:${second}`;
-  };
 
   // Format distance cleanly
   const formatDistance = (meters?: number) => {
@@ -184,7 +173,7 @@ export default function StationDetail({
               <RefreshCw className="w-3 h-3 animate-spin-slow" />
               每 30 秒自動更新
             </span>
-            <span>更新時間: {formatUpdateTime(station.mday)}</span>
+            <span>官方資料時間: {formatStationTime(station.mday)}</span>
           </div>
         </div>
       </div>

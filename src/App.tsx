@@ -12,6 +12,7 @@ import StationList from './components/StationList';
 import StationDetail from './components/StationDetail';
 import AIConsultant from './components/AIConsultant';
 import { FilterState, YouBikeStation, CityKey, CITIES } from './types';
+import { getDataFreshness } from './utils/dataTime';
 import { 
   Sun, 
   Moon, 
@@ -36,7 +37,12 @@ function YouBikeAppContent() {
     status: 'all',
     sortBy: 'default',
   });
-  const [selectedStation, setSelectedStation] = useState<YouBikeStation | null>(null);
+  const [pickedStation, setSelectedStation] = useState<YouBikeStation | null>(null);
+  // 詳情畫面要跟著自動更新，不可停在點選當下的數字
+  const selectedStation = useMemo(
+    () => (pickedStation && data?.find((s) => s.sno === pickedStation.sno)) || pickedStation,
+    [pickedStation, data]
+  );
   const [centerCoords, setCenterCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [mobileTab, setMobileTab] = useState<'map' | 'list'>('map');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -82,6 +88,14 @@ function YouBikeAppContent() {
     const diffMs = Date.now() - new Date(fetchedAtStr).getTime();
     return Math.max(0, Math.floor(diffMs / (60 * 1000)));
   }, [data]);
+
+  // 官方資料停止更新時，網頁仍會正常抓取，因此要看資料本身的時間
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const freshness = useMemo(() => getDataFreshness(data, Math.max(now, Date.now())), [data, now]);
 
   // Handle City Switcher
   const handleCityChange = (newCity: CityKey) => {
@@ -198,6 +212,7 @@ function YouBikeAppContent() {
   }, [data, filter.sarea]);
 
   const currentCityConfig = CITIES[selectedCity];
+  const footerDot = isError || freshness?.isStale ? ['bg-amber-400', 'bg-amber-500'] : ['bg-emerald-400', 'bg-emerald-500'];
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-300">
@@ -293,6 +308,19 @@ function YouBikeAppContent() {
         {!isLoading && !isError && data && (
           <div className="space-y-3 sm:space-y-4">
             
+            {/* 官方資料延遲提醒 */}
+            {freshness?.isStale && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 text-amber-800 dark:text-amber-300"
+              >
+                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                <p className="text-xs sm:text-sm font-semibold leading-relaxed">
+                  {currentCityConfig.name}官方資料延遲：目前是 {freshness.timeText} 的資料，已 {freshness.minutesAgo} 分鐘沒有更新，實際車輛數可能不同。
+                </p>
+              </div>
+            )}
+
             {/* Quick Overview Real-time Statistics Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
               <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-2.5 sm:p-3.5 rounded-2xl shadow-xs">
@@ -322,6 +350,10 @@ function YouBikeAppContent() {
                   {fetchedAtAgoMinutes !== null ? (
                     <span className="text-amber-600 dark:text-amber-400 font-bold">
                       快照：{fetchedAtAgoMinutes === 0 ? '剛剛更新' : `${fetchedAtAgoMinutes}分鐘前`}
+                    </span>
+                  ) : freshness ? (
+                    <span className={freshness.isStale ? 'text-amber-600 dark:text-amber-400 font-bold' : ''}>
+                      官方資料 {freshness.timeText}（{freshness.minutesAgo === 0 ? '剛剛' : `${freshness.minutesAgo} 分鐘前`}）
                     </span>
                   ) : (
                     '即時過濾停運站點'
@@ -420,6 +452,7 @@ function YouBikeAppContent() {
         selectedStation={selectedStation}
         stationsInDistrict={stationsInDistrict}
         allStations={data || []}
+        freshness={freshness}
       />
 
       {/* 4. Footer */}
@@ -429,10 +462,10 @@ function YouBikeAppContent() {
             <span>更新頻率：每 30 秒自動更新 (TanStack Query)</span>
             <span className="flex items-center gap-1.5 justify-center">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${footerDot[0]} opacity-75`}></span>
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${footerDot[1]}`}></span>
               </span>
-              {currentCityConfig.name} API 連線正常
+              {currentCityConfig.name} {isError ? 'API 連線失敗' : freshness?.isStale ? '官方資料延遲' : 'API 連線正常'}
             </span>
           </div>
           <div className="flex items-center justify-center gap-3 sm:gap-4">
