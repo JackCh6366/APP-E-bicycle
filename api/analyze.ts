@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getKnowledgeBaseText, getSystemInstruction } from './knowledge-base';
+import { getKnowledgeBaseText, getSystemInstruction } from './knowledge-base.js';
 
 const SERVICE_WHITELIST: Record<string, { provider: 'gemini' | 'nvidia'; model: string; fallbackModel?: string; name: string }> = {
   gemini: {
