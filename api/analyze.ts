@@ -10,18 +10,18 @@ const SERVICE_WHITELIST: Record<string, { provider: 'gemini' | 'nvidia'; model: 
   },
   'gpt-oss': {
     provider: 'nvidia',
-    model: 'nvidia/nemotron-3.5-bolt-e4b',
-    name: 'NVIDIA Nemotron 3.5 Bolt',
+    model: 'poolside/laguna-xs-2.1',
+    name: 'NVIDIA Laguna XS 2.1',
   },
   nvidia: {
     provider: 'nvidia',
-    model: 'nvidia/nemotron-3.5-bolt-e4b',
-    name: 'NVIDIA Nemotron 3.5 Bolt',
+    model: 'poolside/laguna-xs-2.1',
+    name: 'NVIDIA Laguna XS 2.1',
   },
   meta: {
     provider: 'nvidia',
-    model: 'nvidia/nemotron-3.5-bolt-e4b',
-    name: 'NVIDIA Nemotron 3.5 Bolt',
+    model: 'poolside/laguna-xs-2.1',
+    name: 'NVIDIA Laguna XS 2.1',
   },
 };
 
@@ -244,7 +244,7 @@ export async function processAnalyzeRequest(
         if (response.status === 503 || upstreamMsg.toLowerCase().includes('high demand')) {
           return {
             status: 503,
-            body: { error: 'Google Gemini 官方目前處於尖峰高負載狀態（503 暫時性擁擠），請稍候 3~5 秒後再試，或可切換至 NVIDIA Nemotron 3.5 Bolt 模型。' },
+            body: { error: 'Google Gemini 官方目前處於尖峰高負載狀態（503 暫時性擁擠），請稍候 3~5 秒後再試，或可切換至 NVIDIA Laguna XS 2.1 模型。' },
           };
         }
 
@@ -263,7 +263,11 @@ export async function processAnalyzeRequest(
 
       const data = await response.json();
       const candidate = data?.candidates?.[0];
-      const replyText = candidate?.content?.parts?.[0]?.text;
+      // Gemini 可能把一則回覆拆成多段 parts，需全部合併，否則回答會中途截斷
+      const replyText = (candidate?.content?.parts ?? [])
+        .filter((part: { text?: string; thought?: boolean }) => part.text && !part.thought)
+        .map((part: { text?: string }) => part.text)
+        .join('');
 
       if (!replyText) {
         const finishReason = candidate?.finishReason || 'UNKNOWN';
@@ -291,7 +295,7 @@ export async function processAnalyzeRequest(
       
       const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [];
 
-      // Unified system instruction and knowledge base for NVIDIA (Nemotron 3.5 Bolt)
+      // Unified system instruction and knowledge base for NVIDIA (Laguna XS 2.1)
       messages.push({
         role: 'system',
         content: `${activeSystemInstruction}\n\n${activeKnowledgeBase}`,
