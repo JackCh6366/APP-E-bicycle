@@ -10,18 +10,18 @@ const SERVICE_WHITELIST: Record<string, { provider: 'gemini' | 'nvidia'; model: 
   },
   'gpt-oss': {
     provider: 'nvidia',
-    model: 'poolside/laguna-xs-2.1',
-    name: 'NVIDIA Laguna XS 2.1',
+    model: 'nvidia/nemotron-3-ultra-550b-a55b',
+    name: 'NVIDIA Nemotron 3 Ultra',
   },
   nvidia: {
     provider: 'nvidia',
-    model: 'poolside/laguna-xs-2.1',
-    name: 'NVIDIA Laguna XS 2.1',
+    model: 'nvidia/nemotron-3-ultra-550b-a55b',
+    name: 'NVIDIA Nemotron 3 Ultra',
   },
   meta: {
     provider: 'nvidia',
-    model: 'poolside/laguna-xs-2.1',
-    name: 'NVIDIA Laguna XS 2.1',
+    model: 'nvidia/nemotron-3-ultra-550b-a55b',
+    name: 'NVIDIA Nemotron 3 Ultra',
   },
 };
 
@@ -244,7 +244,7 @@ export async function processAnalyzeRequest(
         if (response.status === 503 || upstreamMsg.toLowerCase().includes('high demand')) {
           return {
             status: 503,
-            body: { error: 'Google Gemini 官方目前處於尖峰高負載狀態（503 暫時性擁擠），請稍候 3~5 秒後再試，或可切換至 NVIDIA Laguna XS 2.1 模型。' },
+            body: { error: 'Google Gemini 官方目前處於尖峰高負載狀態（503 暫時性擁擠），請稍候 3~5 秒後再試，或可切換至 NVIDIA Nemotron 3 Ultra 模型。' },
           };
         }
 
@@ -295,7 +295,7 @@ export async function processAnalyzeRequest(
       
       const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [];
 
-      // Unified system instruction and knowledge base for NVIDIA (Laguna XS 2.1)
+      // Unified system instruction and knowledge base for NVIDIA (Nemotron 3 Ultra)
       messages.push({
         role: 'system',
         content: `${activeSystemInstruction}\n\n${activeKnowledgeBase}`,
@@ -328,7 +328,7 @@ export async function processAnalyzeRequest(
           model: serviceConfig.model,
           messages,
           temperature: 0.2, // Lower temperature to focus answers
-          max_tokens: 2048,
+          max_tokens: 1024,
         }),
       });
 
